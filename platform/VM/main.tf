@@ -19,7 +19,12 @@ terraform {
   }
 }
 
-# The only variable: filled from the VM_ADMIN_PASSWORD GitHub secret
+provider "azurerm" {
+  features {}
+  subscription_id                 = "3aee3430-ef4c-4171-b904-ec2dd5416a82"
+  resource_provider_registrations = "none"
+}
+
 variable "admin_password" {
   type      = string
   sensitive = true
