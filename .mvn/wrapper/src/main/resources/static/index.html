@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>demo-app</title>
+    <style>
+        body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; display: grid; place-items: center; min-height: 100vh; margin: 0; }
+        main { background: #1e293b; padding: 2rem 2.5rem; border-radius: 12px; min-width: 22rem; box-shadow: 0 10px 30px #0006; }
+        h1 { margin: 0 0 .25rem; font-size: 1.6rem; }
+        p { margin: 0 0 1.5rem; color: #94a3b8; }
+        dl { display: grid; grid-template-columns: max-content 1fr; gap: .5rem 1.5rem; margin: 0 0 1.5rem; }
+        dt { color: #94a3b8; }
+        dd { margin: 0; font-family: ui-monospace, monospace; }
+        .pill { font-size: .8rem; padding: .15rem .6rem; border-radius: 999px; vertical-align: middle; background: #475569; }
+        .pill.up { background: #15803d; }
+        .pill.down { background: #b91c1c; }
+        a, button { color: #38bdf8; background: none; border: 0; font: inherit; cursor: pointer; padding: 0; }
+    </style>
+</head>
+<body>
+<main>
+    <h1>demo-app <span id="status" class="pill">checking…</span></h1>
+    <p>Spring Boot · GitHub Actions · Azure Container Registry · AKS · Argo CD</p>
+    <dl>
+        <dt>Version</dt><dd id="version">–</dd>
+        <dt>Environment</dt><dd id="environment">–</dd>
+        <dt>Served by</dt><dd id="hostname">–</dd>
+        <dt>Started</dt><dd id="startedAt">–</dd>
+    </dl>
+    <a href="api/health">/api/health</a> · <a href="api/info">/api/info</a> · <button id="refresh" type="button">Refresh</button>
+</main>
+<script>
+    // Loads data from the two API endpoints and fills in the page.
+    async function load() {
+        const status = document.getElementById('status');
+        try {
+            const [info, health] = await Promise.all([
+                fetch('api/info').then(r => r.json()),
+                fetch('api/health').then(r => r.json())
+            ]);
+            for (const key of ['version', 'environment', 'hostname', 'startedAt']) {
+                document.getElementById(key).textContent = info[key];
+            }
+            status.textContent = health.status;
+            status.className = 'pill ' + (health.status === 'UP' ? 'up' : 'down');
+        } catch (e) {
+            status.textContent = 'UNREACHABLE';
+            status.className = 'pill down';
+        }
+    }
+    document.getElementById('refresh').addEventListener('click', load);
+    load();
+</script>
+</body>
+</html>

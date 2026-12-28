@@ -1,0 +1,25 @@
+spring:
+  application:
+    name: demo-app
+
+server:
+  port: 8080
+  # On shutdown (e.g. Kubernetes stopping a pod), finish in-flight requests first.
+  shutdown: graceful
+
+# Values shown on the homepage. Overridden by environment variables in CI and Kubernetes.
+app:
+  version: ${APP_VERSION:local}
+  environment: ${APP_ENVIRONMENT:local}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # Expose only what we need. Everything else under /actuator stays hidden.
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        # Adds /actuator/health/liveness and /actuator/health/readiness for Kubernetes probes.
+        enabled: true
