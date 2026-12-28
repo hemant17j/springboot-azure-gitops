@@ -1,0 +1,82 @@
+applications:
+  demo-dev:
+    namespace: argocd
+    project: default
+    finalizers:
+      - resources-finalizer.argocd.argoproj.io
+    source:
+      repoURL: https://github.com/hemant17j/springboot-azure-gitops
+      targetRevision: main
+      path: deploy/overlays/dev
+    destination:
+      server: https://kubernetes.default.svc
+      namespace: demo-dev
+    syncPolicy:
+      automated:
+        prune: true
+        selfHeal: true
+      syncOptions:
+        - CreateNamespace=true
+      retry:
+        limit: 5
+        backoff:
+          duration: 10s
+          factor: 2
+          maxDuration: 3m
+
+  demo-staging:
+    namespace: argocd
+    project: default
+    finalizers:
+      - resources-finalizer.argocd.argoproj.io
+    source:
+      repoURL: https://github.com/hemant17j/springboot-azure-gitops
+      targetRevision: main
+      path: deploy/overlays/staging
+    destination:
+      server: https://kubernetes.default.svc
+      namespace: demo-staging
+    syncPolicy:
+      automated:
+        prune: true
+        selfHeal: true
+      syncOptions:
+        - CreateNamespace=true
+      retry:
+        limit: 5
+        backoff:
+          duration: 10s
+          factor: 2
+          maxDuration: 3m
+
+  demo-prod:
+    namespace: argocd
+    project: default
+    finalizers:
+      - resources-finalizer.argocd.argoproj.io
+    source:
+      repoURL: https://github.com/hemant17j/springboot-azure-gitops
+      targetRevision: main
+      path: deploy/overlays/prod
+    destination:
+      server: https://kubernetes.default.svc
+      namespace: demo-prod
+    # prod has an HPA, so let it own the replica count
+    ignoreDifferences:
+      - group: apps
+        kind: Deployment
+        jsonPointers:
+          - /spec/replicas
+    syncPolicy:
+      automated:
+        prune: true
+        selfHeal: true
+      syncOptions:
+        - CreateNamespace=true
+        - RespectIgnoreDifferences=true
+      retry:
+        limit: 5
+        backoff:
+          duration: 10s
+          factor: 2
+          maxDuration: 3m

@@ -1,0 +1,63 @@
+configs:
+  cm:
+    url: http://hemantsimran.tech/argocd
+    admin.enabled: true
+    exec.enabled: false
+    timeout.reconciliation: 60s
+  params:
+    server.insecure: true
+    server.basehref: /argocd
+    server.rootpath: /argocd
+
+dex:
+  enabled: false
+
+notifications:
+  enabled: false
+
+server:
+  service:
+    type: ClusterIP
+  httproute:
+    enabled: true
+    parentRefs:
+      - name: main-gateway
+        namespace: nginx-gateway
+        sectionName: root
+    hostnames:
+      - hemantsimran.tech
+    rules:
+      - matches:
+          - path:
+              type: PathPrefix
+              value: /argocd
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
+
+controller:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+
+repoServer:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+
+redis:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 128Mi

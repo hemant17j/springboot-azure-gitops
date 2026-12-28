@@ -1,0 +1,48 @@
+nginxGateway:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+
+nginx:
+  service:
+    type: LoadBalancer
+    externalTrafficPolicy: Local
+
+gateways:
+  - name: main-gateway
+    namespace: nginx-gateway
+    spec:
+      gatewayClassName: nginx
+      infrastructure:
+        annotations:
+          service.beta.kubernetes.io/azure-load-balancer-resource-group: rg-app-dev-isc-01
+          service.beta.kubernetes.io/azure-pip-name: pip-gateway-dev-isc-01
+      listeners:
+        - name: apps
+          hostname: "*.hemantsimran.tech"
+          port: 80
+          protocol: HTTP
+          allowedRoutes:
+            namespaces:
+              from: Selector
+              selector:
+                matchExpressions:
+                  - key: kubernetes.io/metadata.name
+                    operator: In
+                    values:
+                      - demo-dev
+                      - demo-staging
+                      - demo-prod
+        - name: root
+          hostname: "hemantsimran.tech"
+          port: 80
+          protocol: HTTP
+          allowedRoutes:
+            namespaces:
+              from: Selector
+              selector:
+                matchLabels:
+                  kubernetes.io/metadata.name: argocd
