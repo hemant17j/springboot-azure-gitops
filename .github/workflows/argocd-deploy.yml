@@ -85,4 +85,4 @@ jobs:
           helm uninstall argocd-apps -n argocd --wait || true
           helm uninstall argocd -n argocd --wait || true
           helm uninstall ngf -n nginx-gateway --wait || true
-          kubectl delete namespace argocd nginx-gateway demo-dev demo-staging demo-prod --ignore-not-found
+          kubectl delete namespace argocd nginx-gateway dev stg prd --ignore-not-found

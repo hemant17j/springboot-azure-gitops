@@ -6,8 +6,6 @@ configs:
     timeout.reconciliation: 60s
   params:
     server.insecure: true
-    server.basehref: /argocd
-    server.rootpath: /argocd
 
 dex:
   enabled: false
@@ -23,14 +21,14 @@ server:
     parentRefs:
       - name: main-gateway
         namespace: nginx-gateway
-        sectionName: root
+        sectionName: argocd
     hostnames:
-      - hemantsimran.tech
+      - argocd.hemantsimran.tech
     rules:
       - matches:
           - path:
               type: PathPrefix
-              value: /argocd
+              value: /
   resources:
     requests:
       cpu: 50m

@@ -1,5 +1,5 @@
 applications:
-  demo-dev:
+  app-dev:
     namespace: argocd
     project: default
     finalizers:
@@ -10,7 +10,7 @@ applications:
       path: deploy/overlays/dev
     destination:
       server: https://kubernetes.default.svc
-      namespace: demo-dev
+      namespace: app-dev
     syncPolicy:
       automated:
         prune: true
@@ -24,7 +24,7 @@ applications:
           factor: 2
           maxDuration: 3m
 
-  demo-staging:
+  app-stg:
     namespace: argocd
     project: default
     finalizers:
@@ -32,10 +32,10 @@ applications:
     source:
       repoURL: https://github.com/hemant17j/springboot-azure-gitops
       targetRevision: main
-      path: deploy/overlays/staging
+      path: deploy/overlays/stg
     destination:
       server: https://kubernetes.default.svc
-      namespace: demo-staging
+      namespace: app-stg
     syncPolicy:
       automated:
         prune: true
@@ -49,7 +49,7 @@ applications:
           factor: 2
           maxDuration: 3m
 
-  demo-prod:
+  app-prd:
     namespace: argocd
     project: default
     finalizers:
@@ -57,23 +57,16 @@ applications:
     source:
       repoURL: https://github.com/hemant17j/springboot-azure-gitops
       targetRevision: main
-      path: deploy/overlays/prod
+      path: deploy/overlays/prd
     destination:
       server: https://kubernetes.default.svc
-      namespace: demo-prod
-    # prod has an HPA, so let it own the replica count
-    ignoreDifferences:
-      - group: apps
-        kind: Deployment
-        jsonPointers:
-          - /spec/replicas
+      namespace: app-prd
     syncPolicy:
       automated:
         prune: true
         selfHeal: true
       syncOptions:
         - CreateNamespace=true
-        - RespectIgnoreDifferences=true
       retry:
         limit: 5
         backoff:

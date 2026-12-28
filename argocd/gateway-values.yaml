@@ -33,11 +33,11 @@ gateways:
                   - key: kubernetes.io/metadata.name
                     operator: In
                     values:
-                      - demo-dev
-                      - demo-staging
-                      - demo-prod
-        - name: root
-          hostname: "hemantsimran.tech"
+                      - dev
+                      - stg
+                      - prd
+        - name: argocd
+          hostname: "argocd.hemantsimran.tech"
           port: 80
           protocol: HTTP
           allowedRoutes:
