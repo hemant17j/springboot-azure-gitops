@@ -82,9 +82,16 @@ resource "azurerm_role_assignment" "aks_network_contributor" {
   skip_service_principal_aad_check = true
 }
 
-# ============================================================
-# AKS CLUSTER (public API server, reachable from anywhere)
-# ============================================================
+resource "azurerm_role_assignment" "aks_pip_network_contributor" {
+  scope                = "/subscriptions/3aee3430-ef4c-4171-b904-ec2dd5416a82/resourceGroups/rg-app-dev-isc-01"
+  role_definition_name = "Network Contributor"
+  principal_id         = azurerm_user_assigned_identity.aks.principal_id
+  principal_type       = "ServicePrincipal"
+
+  skip_service_principal_aad_check = true
+}
+
+
 
 resource "azurerm_kubernetes_cluster" "aks" {
   name                = "aks-dev-cluster-isc-01"
@@ -136,9 +143,10 @@ resource "azurerm_kubernetes_cluster" "aks" {
     ManagedBy   = "Terraform"
   }
 
-  depends_on = [
-    azurerm_role_assignment.aks_network_contributor
-  ]
+depends_on = [
+  azurerm_role_assignment.aks_network_contributor,
+  azurerm_role_assignment.aks_pip_network_contributor
+]
 }
 
 # ============================================================

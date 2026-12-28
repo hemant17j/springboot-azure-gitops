@@ -3,10 +3,22 @@ name: infra-destroy
 on:
   workflow_dispatch:
     inputs:
-      target:
-        description: "What to destroy"
-        type: choice
-        options: [acr, aks, vm, all]
+      acr:
+        description: "ACR (registry + private endpoints)"
+        type: boolean
+        default: false
+      aks:
+        description: "AKS cluster"
+        type: boolean
+        default: false
+      pip:
+        description: "Gateway public IP (your DNS record will stop working)"
+        type: boolean
+        default: false
+      vm:
+        description: "Runner VM"
+        type: boolean
+        default: false
       confirm:
         description: "Type DESTROY to confirm"
         type: string
@@ -15,7 +27,6 @@ on:
 permissions:
   contents: read
 
-# Same group as infra-deploy, so deploy and destroy never run at the same time
 concurrency:
   group: infra-deploy
   cancel-in-progress: false
@@ -27,16 +38,32 @@ env:
   ARM_SUBSCRIPTION_ID: ${{ secrets.ARM_SUBSCRIPTION_ID }}
   TF_IN_AUTOMATION: "true"
   TF_INPUT: "false"
-  TARGET: ${{ inputs.target }}
 
 jobs:
+  check:
+    name: Check selection
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate inputs
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+          ANY_SELECTED: ${{ inputs.acr || inputs.aks || inputs.pip || inputs.vm }}
+        run: |
+          [ "$CONFIRM" = "DESTROY" ] || { echo "::error::Type DESTROY to confirm"; exit 1; }
+          [ "$ANY_SELECTED" = "true" ] || { echo "::error::Select at least one component"; exit 1; }
+          echo "Destroying -> acr: ${{ inputs.acr }}, aks: ${{ inputs.aks }}, pip: ${{ inputs.pip }}, vm: ${{ inputs.vm }}"
+
   platform:
     name: Destroy AKS / ACR
-    if: inputs.confirm == 'DESTROY' && inputs.target != 'vm'
+    needs: check
+    if: inputs.acr || inputs.aks
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: platform/AKS
+    env:
+      DESTROY_ACR: ${{ inputs.acr }}
+      DESTROY_AKS: ${{ inputs.aks }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -52,18 +79,42 @@ jobs:
 
       - name: Terraform destroy
         run: |
-          case "$TARGET" in
-            acr) terraform destroy -auto-approve -target=azurerm_container_registry.acr ;;
-            aks) terraform destroy -auto-approve -target=azurerm_kubernetes_cluster.aks ;;
-            all) terraform destroy -auto-approve ;;
-          esac
+          if [ "$DESTROY_ACR" = "true" ] && [ "$DESTROY_AKS" = "true" ]; then
+            terraform destroy -auto-approve
+          elif [ "$DESTROY_ACR" = "true" ]; then
+            terraform destroy -auto-approve -target=azurerm_container_registry.acr
+          else
+            terraform destroy -auto-approve -target=azurerm_kubernetes_cluster.aks
+          fi
+
+  pip:
+    name: Destroy Gateway public IP
+    needs: [check, platform]
+    if: always() && needs.check.result == 'success' && inputs.pip && needs.platform.result != 'failure'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: platform/PUBLICIP
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+
+      - name: Terraform init
+        run: terraform init
+
+      - name: Terraform destroy
+        run: terraform destroy -auto-approve
 
   vm:
     name: Destroy runner VM
-    needs: platform
-    if: >-
-      always() && inputs.confirm == 'DESTROY' &&
-      (inputs.target == 'vm' || (inputs.target == 'all' && needs.platform.result == 'success'))
+    needs: [check, platform, pip]
+    if: always() && needs.check.result == 'success' && inputs.vm && needs.platform.result != 'failure' && needs.pip.result != 'failure'
     runs-on: ubuntu-latest
     defaults:
       run:
