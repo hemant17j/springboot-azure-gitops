@@ -60,7 +60,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: platform/PUBLICIP
+        working-directory: platform/PIP
     steps:
     - name: Checkout
       uses: actions/checkout@v7
