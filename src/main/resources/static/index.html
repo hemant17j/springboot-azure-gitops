@@ -6,9 +6,10 @@
     <title>demo-app</title>
     <style>
         body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; display: grid; place-items: center; min-height: 100vh; margin: 0; }
-        main { background: #1e293b; padding: 2rem 2.5rem; border-radius: 12px; min-width: 22rem; box-shadow: 0 10px 30px #0006; }
+        main { background: #1e293b; padding: 2rem 2.5rem; border-radius: 12px; min-width: 22rem; max-width: 36rem; box-shadow: 0 10px 30px #0006; }
         h1 { margin: 0 0 .25rem; font-size: 1.6rem; }
         p { margin: 0 0 1.5rem; color: #94a3b8; }
+        .phrase { margin: 0 0 1.5rem; padding: .9rem 1.1rem; border-left: 4px solid #22c55e; border-radius: 8px; background: #22c55e1f; color: #e2e8f0; font-size: 1.15rem; font-weight: 600; white-space: pre-line; }
         dl { display: grid; grid-template-columns: max-content 1fr; gap: .5rem 1.5rem; margin: 0 0 1.5rem; }
         dt { color: #94a3b8; }
         dd { margin: 0; font-family: ui-monospace, monospace; }
@@ -22,26 +23,28 @@
 <main>
     <h1>demo-app <span id="status" class="pill">checking…</span></h1>
     <p>Spring Boot · GitHub Actions · Azure Container Registry · AKS · Argo CD</p>
+    <div id="phrase" class="phrase">…</div>
     <dl>
         <dt>Version</dt><dd id="version">–</dd>
         <dt>Environment</dt><dd id="environment">–</dd>
         <dt>Served by</dt><dd id="hostname">–</dd>
         <dt>Started</dt><dd id="startedAt">–</dd>
     </dl>
-    <a href="api/health">/api/health</a> · <a href="api/info">/api/info</a> · <button id="refresh" type="button">Refresh</button>
+    <a href="api/health">/api/health</a> · <a href="api/info">/api/info</a> · <a href="test-phrase.txt">/test-phrase.txt</a> · <button id="refresh" type="button">Refresh</button>
 </main>
 <script>
-    // Loads data from the two API endpoints and fills in the page.
     async function load() {
         const status = document.getElementById('status');
         try {
-            const [info, health] = await Promise.all([
+            const [info, health, phrase] = await Promise.all([
                 fetch('api/info').then(r => r.json()),
-                fetch('api/health').then(r => r.json())
+                fetch('api/health').then(r => r.json()),
+                fetch('test-phrase.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : '')
             ]);
             for (const key of ['version', 'environment', 'hostname', 'startedAt']) {
                 document.getElementById(key).textContent = info[key];
             }
+            document.getElementById('phrase').textContent = phrase.trim() || '–';
             status.textContent = health.status;
             status.className = 'pill ' + (health.status === 'UP' ? 'up' : 'down');
         } catch (e) {
