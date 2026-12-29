@@ -71,7 +71,7 @@ jobs:
       contents: write
     environment:
       name: dev
-      url: http://dev.${{ vars.APP_DOMAIN }}
+      url: https://dev.${{ vars.APP_DOMAIN }}
     env:
       ENV_NAME: dev
       TAG: ${{ needs.build.outputs.tag }}
@@ -110,7 +110,7 @@ jobs:
       contents: write
     environment:
       name: stg
-      url: http://stg.${{ vars.APP_DOMAIN }}
+      url: https://stg.${{ vars.APP_DOMAIN }}
     env:
       ENV_NAME: stg
       TAG: ${{ needs.build.outputs.tag }}
@@ -149,7 +149,7 @@ jobs:
       contents: write
     environment:
       name: prd
-      url: http://prd.${{ vars.APP_DOMAIN }}
+      url: https://prd.${{ vars.APP_DOMAIN }}
     env:
       ENV_NAME: prd
       TAG: ${{ needs.build.outputs.tag }}

@@ -1,5 +1,5 @@
 name: argocd-deploy
-
+ 
 on:
   push:
     branches: [main]
@@ -13,30 +13,32 @@ on:
         type: choice
         options: [deploy, destroy]
         default: deploy
-
+ 
 permissions:
   contents: read
-
+ 
 concurrency:
   group: argocd-deploy
   cancel-in-progress: false
-
+ 
 env:
   AKS_RESOURCE_GROUP: ${{ vars.AKS_RESOURCE_GROUP }}
   AKS_NAME: ${{ vars.AKS_NAME }}
+  KEYVAULT_NAME: ${{ vars.KEYVAULT_NAME }}
   ARGOCD_CHART_VERSION: "10.20.14"
   ARGOCD_APPS_CHART_VERSION: "2.0.10"
   NGF_VERSION: "2.9.2"
+  CERT_MANAGER_VERSION: "v1.22.0"
   ACTION: ${{ inputs.action || 'deploy' }}
-
+ 
 jobs:
   argocd:
     name: Argo CD (${{ inputs.action || 'deploy' }})
     runs-on: self-hosted
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
-
+ 
       - name: Connect to AKS
         run: |
           echo "AZURE_CONFIG_DIR=$RUNNER_TEMP/azure" >> "$GITHUB_ENV"
@@ -45,7 +47,7 @@ jobs:
           az login --identity --output none
           az aks get-credentials -g "$AKS_RESOURCE_GROUP" -n "$AKS_NAME" --file "$KUBECONFIG" --overwrite-existing
           kubectl get nodes
-
+ 
       - name: Install gateway
         if: env.ACTION == 'deploy'
         run: |
@@ -55,7 +57,40 @@ jobs:
             -n nginx-gateway --create-namespace \
             -f argocd/gateway-values.yaml \
             --wait --timeout 10m
-
+ 
+      - name: Install cert-manager
+        if: env.ACTION == 'deploy'
+        run: |
+          helm repo add jetstack https://charts.jetstack.io --force-update
+          helm upgrade --install cert-manager jetstack/cert-manager \
+            --version "$CERT_MANAGER_VERSION" \
+            -n cert-manager --create-namespace \
+            -f argocd/cert-manager-values.yaml \
+            --wait --timeout 10m
+ 
+      - name: Restore TLS certificate
+        if: env.ACTION == 'deploy'
+        run: |
+          if az keyvault secret show --vault-name "$KEYVAULT_NAME" -n tls-hemantsimran --query value -o tsv > "$RUNNER_TEMP/tls.b64" 2>/dev/null; then
+            base64 -d "$RUNNER_TEMP/tls.b64" | kubectl apply -f -
+          else
+            echo "No backup yet, Let's Encrypt will issue a new certificate"
+          fi
+ 
+      - name: Issue certificate
+        if: env.ACTION == 'deploy'
+        run: |
+          kubectl apply -f argocd/tls.yaml
+          kubectl wait certificate/hemantsimran -n nginx-gateway --for=condition=Ready --timeout=10m
+ 
+      - name: Back up TLS certificate
+        if: env.ACTION == 'deploy'
+        run: |
+          kubectl get secret tls-hemantsimran -n nginx-gateway -o json \
+            | jq 'del(.metadata.uid, .metadata.resourceVersion, .metadata.creationTimestamp, .metadata.managedFields, .metadata.ownerReferences)' \
+            | base64 -w0 > "$RUNNER_TEMP/tls.b64"
+          az keyvault secret set --vault-name "$KEYVAULT_NAME" -n tls-hemantsimran --file "$RUNNER_TEMP/tls.b64" --output none
+ 
       - name: Install Argo CD
         if: env.ACTION == 'deploy'
         run: |
@@ -70,19 +105,22 @@ jobs:
             -n argocd \
             -f argocd/apps-values.yaml \
             --wait
-
+ 
       - name: Status
         if: env.ACTION == 'deploy'
         run: |
           kubectl get pods -n nginx-gateway
+          kubectl get pods -n cert-manager
+          kubectl get certificate -n nginx-gateway
           kubectl get pods -n argocd
           kubectl get applications -n argocd
-          kubectl get svc -n nginx-gateway
-
+ 
       - name: Destroy
         if: env.ACTION == 'destroy'
         run: |
           helm uninstall argocd-apps -n argocd --wait || true
           helm uninstall argocd -n argocd --wait || true
+          kubectl delete -f argocd/tls.yaml --ignore-not-found || true
+          helm uninstall cert-manager -n cert-manager --wait || true
           helm uninstall ngf -n nginx-gateway --wait || true
-          kubectl delete namespace argocd nginx-gateway dev stg prd --ignore-not-found
+          kubectl delete namespace argocd cert-manager nginx-gateway dev stg prd --ignore-not-found

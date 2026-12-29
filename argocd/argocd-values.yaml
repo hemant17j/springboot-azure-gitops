@@ -1,6 +1,6 @@
 configs:
   cm:
-    url: http://argocd.hemantsimran.tech/
+    url: https://argocd.hemantsimran.tech/
     admin.enabled: true
     exec.enabled: false
     timeout.reconciliation: 60s
@@ -21,7 +21,7 @@ server:
     parentRefs:
       - name: main-gateway
         namespace: nginx-gateway
-        sectionName: argocd
+        sectionName: https-argocd
     hostnames:
       - argocd.hemantsimran.tech
     rules:
