@@ -1,2 +1,1 @@
-Hello this is the second test.
-We are expecting the version and text to change.
+Hello this is the third test.
