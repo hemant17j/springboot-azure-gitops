@@ -23,4 +23,7 @@ COPY --from=build /workspace/extracted/application/ ./
 USER 65532:65532
 EXPOSE 8080
 
+ARG APP_VERSION=local
+ENV APP_VERSION=${APP_VERSION}
+
 ENTRYPOINT ["/usr/bin/java", "-XX:MaxRAMPercentage=75", "-XX:+ExitOnOutOfMemoryError", "-jar", "application.jar"]
