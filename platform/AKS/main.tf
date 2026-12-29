@@ -164,7 +164,7 @@ resource "azurerm_container_registry" "acr" {
   resource_group_name = "rg-app-dev-isc-01"
   location            = "indiasouthcentral"
 
-  sku = "Premium"
+  sku = "Basic"
 
   admin_enabled                 = false
   public_network_access_enabled = true
