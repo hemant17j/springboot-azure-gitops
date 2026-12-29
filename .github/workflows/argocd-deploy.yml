@@ -72,7 +72,8 @@ jobs:
         if: env.ACTION == 'deploy'
         run: |
           if az keyvault secret show --vault-name "$KEYVAULT_NAME" -n tls-hemantsimran --query value -o tsv > "$RUNNER_TEMP/tls.b64" 2>/dev/null; then
-            base64 -d "$RUNNER_TEMP/tls.b64" | kubectl apply -f -
+            kubectl create namespace nginx-gateway --dry-run=client -o yaml | kubectl apply -f -
+            base64 -d "$RUNNER_TEMP/tls.b64" | kubectl apply --server-side --force-conflicts -f -
           else
             echo "No backup yet, Let's Encrypt will issue a new certificate"
           fi
@@ -87,7 +88,10 @@ jobs:
         if: env.ACTION == 'deploy'
         run: |
           kubectl get secret tls-hemantsimran -n nginx-gateway -o json \
-            | jq 'del(.metadata.uid, .metadata.resourceVersion, .metadata.creationTimestamp, .metadata.managedFields, .metadata.ownerReferences)' \
+            | jq '{apiVersion, kind, type, data,
+                   metadata: {name: .metadata.name, namespace: .metadata.namespace,
+                              labels: .metadata.labels,
+                              annotations: (.metadata.annotations // {} | del(."kubectl.kubernetes.io/last-applied-configuration"))}}' \
             | base64 -w0 > "$RUNNER_TEMP/tls.b64"
           az keyvault secret set --vault-name "$KEYVAULT_NAME" -n tls-hemantsimran --file "$RUNNER_TEMP/tls.b64" --output none
  

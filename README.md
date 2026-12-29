@@ -9,6 +9,101 @@ A small Spring Boot service taken all the way from source code to a GitOps-manag
  
 ---
  
+## Deployment process
+ 
+### 1. One-time setup
+ 
+1. **Terraform state storage**: storage account `sttfstatehemant01`, container `tfstate`.
+2. **Service principal** for Terraform, with Owner on the subscription.
+3. **Key Vault** `kv-github-dev-inc-01`. It holds:
+   - the GitHub App credentials the runner VM uses to register itself
+   - the backup of the TLS certificate
+4. **GitHub secrets**
+ 
+   | Secret | Used by |
+   |---|---|
+   | `ARM_CLIENT_ID`, `ARM_CLIENT_SECRET`, `ARM_TENANT_ID`, `ARM_SUBSCRIPTION_ID` | infra workflows |
+   | `VM_ADMIN_PASSWORD` | VM workflow |
+ 
+5. **GitHub variables**
+ 
+   | Variable | Value |
+   |---|---|
+   | `ACR_NAME` | `acrappdevisc01` |
+   | `IMAGE_REPOSITORY` | `apps/demo-app` |
+   | `APP_DOMAIN` | `hemantsimran.tech` |
+   | `AKS_RESOURCE_GROUP` | `rg-app-dev-isc-01` |
+   | `AKS_NAME` | `aks-dev-cluster-isc-01` |
+   | `KEYVAULT_NAME` | `kv-github-dev-inc-01` |
+ 
+6. **GitHub environments** `stg` and `prd` with required reviewers (repo owner and mentor), limited to the `main` branch.
+7. **Runner group**: the org's Default runner group allows public repositories. Fork pull requests need approval before they run.
+8. **DNS**: an `A` record `*.hemantsimran.tech` pointing to the static gateway IP.
+ 
+### 2. Infrastructure (Wait time 10 minutes)
+ 
+Run **infra-deploy** (push to `platform/**` or run manually):
+ 
+```
+vm  ──►  aks
+pip ─┘
+```
+ 
+- **VM**: Ubuntu 24.04 runner with Java 25, Docker, az, kubectl, kubelogin, Helm, Terraform, kustomize and Trivy. It registers itself as an org runner on first boot.
+- **PIP**: static public IP `pip-gateway-dev-isc-01`. It lives outside the cluster, so it survives rebuilds and DNS never changes.
+- **AKS**: cluster, private ACR, private endpoints in the AKS and runner VNets, and AcrPull for the nodes.
+ 
+### 3. Cluster add-ons (Initiate this after 5 minutes the infra pipeline is complete)
+Validate the self hosted runner - It should be online.
+ 
+Run **argocd-deploy** (push to `argocd/**` or run manually). It runs on the VM using its managed identity:
+ 
+1. Installs the Gateway API CRDs and NGINX Gateway Fabric (`main-gateway` on the static IP).
+2. Installs cert-manager.
+3. **Restores** the TLS certificate from Key Vault, if a backup exists.
+4. Applies the Let's Encrypt issuer, the certificate and the HTTP → HTTPS redirect. It waits until the certificate is Ready.
+5. **Backs up** the certificate to Key Vault.
+6. Installs Argo CD and creates the apps `app-dev`, `app-stg` and `app-prd`.
+ 
+Because the certificate is restored from Key Vault, the cluster can be rebuilt any number of times without requesting new certificates (which avoids Let's Encrypt rate limits). cert-manager renews the certificate automatically before it expires.
+ 
+### 4. Releasing a change
+ The CI&CD pipeline can be ran manually as well.
+```
+push to main
+  └─ Build, test and scan
+       ├─ unit tests (./mvnw verify)
+       ├─ image tag = <pom version>-<short sha>
+       ├─ docker build (version baked in)
+       ├─ Trivy scan (fails on CRITICAL)
+       └─ push to ACR
+  └─ Deploy to dev        bot commits tag@digest to overlays/dev
+  └─ Promote to stg  ⏸   approval → commit to overlays/stg
+  └─ Promote to prd  ⏸   approval → commit to overlays/prd
+ 
+Argo CD notices each commit and rolls out the matching namespace.
+```
+ 
+Pull requests to `main` run build, test and scan only. Nothing is pushed or deployed.
+ 
+### 5. Rollback
+ 
+Revert the bot commit for the environment:
+ 
+```bash
+git revert <sha of "deploy(prd): ...">
+git push
+```
+ 
+Argo CD syncs the previous image back.
+ 
+### 6. Tear down
+ 
+- **infra-destroy**: tick the components to remove and type `DESTROY`.
+- **argocd-deploy** with `destroy`: removes only Argo CD, cert-manager and the gateway. The certificate backup in Key Vault is kept.
+ 
+---
+ 
 ## Architecture
  
 ```
@@ -117,101 +212,7 @@ All three environments are identical except for namespace, hostname and image ve
 | prd | `prd` | https://prd.hemantsimran.tech | After approval |
  
 The **same image digest** moves from dev to stg to prd. Nothing is rebuilt between environments.
- 
----
- 
-## Deployment process
- 
-### 1. One-time setup
- 
-1. **Terraform state storage**: storage account `sttfstatehemant01`, container `tfstate`.
-2. **Service principal** for Terraform, with Owner on the subscription.
-3. **Key Vault** `kv-github-dev-inc-01`. It holds:
-   - the GitHub App credentials the runner VM uses to register itself
-   - the backup of the TLS certificate
-4. **GitHub secrets**
- 
-   | Secret | Used by |
-   |---|---|
-   | `ARM_CLIENT_ID`, `ARM_CLIENT_SECRET`, `ARM_TENANT_ID`, `ARM_SUBSCRIPTION_ID` | infra workflows |
-   | `VM_ADMIN_PASSWORD` | VM workflow |
- 
-5. **GitHub variables**
- 
-   | Variable | Value |
-   |---|---|
-   | `ACR_NAME` | `acrappdevisc01` |
-   | `IMAGE_REPOSITORY` | `apps/demo-app` |
-   | `APP_DOMAIN` | `hemantsimran.tech` |
-   | `AKS_RESOURCE_GROUP` | `rg-app-dev-isc-01` |
-   | `AKS_NAME` | `aks-dev-cluster-isc-01` |
-   | `KEYVAULT_NAME` | `kv-github-dev-inc-01` |
- 
-6. **GitHub environments** `stg` and `prd` with required reviewers (repo owner and mentor), limited to the `main` branch.
-7. **Runner group**: the org's Default runner group allows public repositories. Fork pull requests need approval before they run.
-8. **DNS**: an `A` record `*.hemantsimran.tech` pointing to the static gateway IP.
- 
-### 2. Infrastructure
- 
-Run **infra-deploy** (push to `platform/**` or run manually):
- 
-```
-vm  ──►  aks
-pip ─┘
-```
- 
-- **VM**: Ubuntu 24.04 runner with Java 25, Docker, az, kubectl, kubelogin, Helm, Terraform, kustomize and Trivy. It registers itself as an org runner on first boot.
-- **PIP**: static public IP `pip-gateway-dev-isc-01`. It lives outside the cluster, so it survives rebuilds and DNS never changes.
-- **AKS**: cluster, private ACR, private endpoints in the AKS and runner VNets, and AcrPull for the nodes.
- 
-### 3. Cluster add-ons
- 
-Run **argocd-deploy** (push to `argocd/**` or run manually). It runs on the VM using its managed identity:
- 
-1. Installs the Gateway API CRDs and NGINX Gateway Fabric (`main-gateway` on the static IP).
-2. Installs cert-manager.
-3. **Restores** the TLS certificate from Key Vault, if a backup exists.
-4. Applies the Let's Encrypt issuer, the certificate and the HTTP → HTTPS redirect. It waits until the certificate is Ready.
-5. **Backs up** the certificate to Key Vault.
-6. Installs Argo CD and creates the apps `app-dev`, `app-stg` and `app-prd`.
- 
-Because the certificate is restored from Key Vault, the cluster can be rebuilt any number of times without requesting new certificates (which avoids Let's Encrypt rate limits). cert-manager renews the certificate automatically before it expires.
- 
-### 4. Releasing a change
- 
-```
-push to main
-  └─ Build, test and scan
-       ├─ unit tests (./mvnw verify)
-       ├─ image tag = <pom version>-<short sha>
-       ├─ docker build (version baked in)
-       ├─ Trivy scan (fails on CRITICAL)
-       └─ push to ACR
-  └─ Deploy to dev        bot commits tag@digest to overlays/dev
-  └─ Promote to stg  ⏸   approval → commit to overlays/stg
-  └─ Promote to prd  ⏸   approval → commit to overlays/prd
- 
-Argo CD notices each commit and rolls out the matching namespace.
-```
- 
-Pull requests to `main` run build, test and scan only. Nothing is pushed or deployed.
- 
-### 5. Rollback
- 
-Revert the bot commit for the environment:
- 
-```bash
-git revert <sha of "deploy(prd): ...">
-git push
-```
- 
-Argo CD syncs the previous image back.
- 
-### 6. Tear down
- 
-- **infra-destroy**: tick the components to remove and type `DESTROY`.
-- **argocd-deploy** with `destroy`: removes only Argo CD, cert-manager and the gateway. The certificate backup in Key Vault is kept.
- 
+
 ---
  
 ## Validating a release
@@ -262,7 +263,6 @@ done
 ## Security notes
  
 - No long-lived credentials in CI/CD. ACR and Key Vault access use the VM's managed identity, and Git pushes use the built-in `GITHUB_TOKEN`.
-- ACR has no public access. Images are pulled and pushed through private endpoints.
 - All public traffic is HTTPS. HTTP redirects to HTTPS.
 - The TLS private key is stored only in the cluster and in Key Vault, never in Git.
 - Containers run non-root with a read-only filesystem and all Linux capabilities dropped.
