@@ -147,7 +147,7 @@ The **same image digest** moves from dev to stg to prd. Nothing is rebuilt betwe
  
 ### 2. Infrastructure
  
-Run **infra-deploy** (push to `platform/**` or run manually):
+Run **infra-deploy** (push to `platform/**` or run manually): (Wait for approx 10 min for the pipeline to complete)
  
 ```
 vm  ──►  aks
@@ -158,7 +158,7 @@ pip ─┘
 - **PIP**: static public IP `pip-gateway-dev-isc-01`. It lives outside the cluster so it survives cluster rebuilds and DNS never changes.
 - **AKS**: cluster, private ACR, private endpoints in the AKS and runner VNets, and AcrPull for the nodes.
  
-### 3. Cluster add-ons
+### 3. Cluster add-ons (Wait for 5 minutes)
  
 Run **argocd-deploy** (push to `argocd/**` or run manually). It runs on the VM using its managed identity:
  
