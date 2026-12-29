@@ -72,6 +72,11 @@ resource "azurerm_user_assigned_identity" "aks" {
   }
 }
 
+data "azurerm_public_ip" "aks" {
+  name                = "pip-gateway-dev-isc-01"
+  resource_group_name = "rg-app-dev-isc-01"
+}
+
 # Grants the cluster identity permission to attach NICs to your subnet
 resource "azurerm_role_assignment" "aks_network_contributor" {
   scope                = "/subscriptions/3aee3430-ef4c-4171-b904-ec2dd5416a82/resourceGroups/rg-appnet-dev-isc-01/providers/Microsoft.Network/virtualNetworks/vnet-app-dev-isc-01"
@@ -83,7 +88,7 @@ resource "azurerm_role_assignment" "aks_network_contributor" {
 }
 
 resource "azurerm_role_assignment" "aks_pip_network_contributor" {
-  scope                = "/subscriptions/3aee3430-ef4c-4171-b904-ec2dd5416a82/resourceGroups/rg-app-dev-isc-01"
+  scope                = data.azurerm_public_ip.aks.id
   role_definition_name = "Network Contributor"
   principal_id         = azurerm_user_assigned_identity.aks.principal_id
   principal_type       = "ServicePrincipal"
