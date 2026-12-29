@@ -1,14 +1,27 @@
 name: CI and CD
- 
 on:
   pull_request:
     branches: [main]
-    paths-ignore: ["deploy/**", "platform/**", "argocd/**", "**.md"]
+    paths:
+      - "src/**"
+      - "pom.xml"
+      - "Dockerfile"
+      - ".dockerignore"
+      - "mvnw"
+      - ".mvn/**"
+      - ".github/workflows/ci-cd.yml"
   push:
     branches: [main]
-    paths-ignore: ["deploy/**", "platform/**", "argocd/**", "**.md"]
-  workflow_dispatch:
- 
+    paths:
+      - "src/**"
+      - "pom.xml"
+      - "Dockerfile"
+      - ".dockerignore"
+      - "mvnw"
+      - ".mvn/**"
+      - ".github/workflows/ci-cd.yml"
+  workflow_dispatch: 
+
 permissions:
   contents: read
  
