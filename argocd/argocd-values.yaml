@@ -1,6 +1,6 @@
 configs:
   cm:
-    url: http://hemantsimran.tech/argocd
+    url: http://argocd.hemantsimran.tech/
     admin.enabled: true
     exec.enabled: false
     timeout.reconciliation: 60s

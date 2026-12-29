@@ -10,7 +10,7 @@ applications:
       path: deploy/overlays/dev
     destination:
       server: https://kubernetes.default.svc
-      namespace: app-dev
+      namespace: dev
     syncPolicy:
       automated:
         prune: true
@@ -23,7 +23,7 @@ applications:
           duration: 10s
           factor: 2
           maxDuration: 3m
-
+ 
   app-stg:
     namespace: argocd
     project: default
@@ -35,7 +35,7 @@ applications:
       path: deploy/overlays/stg
     destination:
       server: https://kubernetes.default.svc
-      namespace: app-stg
+      namespace: stg
     syncPolicy:
       automated:
         prune: true
@@ -48,7 +48,7 @@ applications:
           duration: 10s
           factor: 2
           maxDuration: 3m
-
+ 
   app-prd:
     namespace: argocd
     project: default
@@ -60,7 +60,7 @@ applications:
       path: deploy/overlays/prd
     destination:
       server: https://kubernetes.default.svc
-      namespace: app-prd
+      namespace: prd
     syncPolicy:
       automated:
         prune: true
