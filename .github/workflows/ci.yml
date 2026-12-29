@@ -1,0 +1,188 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths-ignore: ["deploy/**", "platform/**", "argocd/**", "**.md"]
+
+  push:
+    branches: [main]
+    paths-ignore: ["deploy/**", "platform/**", "argocd/**", "**.md"]
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  ACR_NAME: ${{ vars.ACR_NAME }}
+  IMAGE: ${{ vars.ACR_NAME }}.azurecr.io/${{ vars.IMAGE_REPOSITORY }}
+
+jobs:
+  build:
+    name: Build, test and scan
+    runs-on: self-hosted
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      digest: ${{ steps.push.outputs.digest }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Run tests
+        run: ./mvnw -B -ntp clean verify
+
+      - name: Set image tag
+        id: meta
+        run: |
+          version=$(./mvnw -q help:evaluate -Dexpression=project.version -DforceStdout)
+          tag="${version}-${GITHUB_SHA::7}"
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Build image
+        run: docker build --pull --build-arg APP_VERSION="$TAG" -t "$IMAGE:$TAG" .
+
+      - name: Scan image
+        run: |
+          trivy image --no-progress --severity HIGH,CRITICAL "$IMAGE:$TAG"
+          trivy image --no-progress --severity CRITICAL --ignore-unfixed "$IMAGE:$TAG"
+
+      - name: Push to ACR
+        id: push
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          az login --identity --output none
+          az acr login --name "$ACR_NAME"
+          docker push "$IMAGE:$TAG"
+          "digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$TAG" | cut -d@ -f2)" >> "$GITHUB_OUTPUT"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Clean up
+        if: always()
+        run: docker image rm "$IMAGE:$TAG" || true
+
+  deploy-dev:
+    name: Deploy to dev
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: self-hosted
+    permissions:
+      contents: write
+    environment:
+      name: dev
+      url: http://dev.${{ vars.APP_DOMAIN }}
+    env:
+      ENV_NAME: dev
+      TAG: ${{ needs.build.outputs.tag }}
+      DIGEST: ${{ needs.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Update image tag
+        run: |
+          cd "deploy/overlays/$ENV_NAME"
+          kustomize edit set image "$IMAGE=$IMAGE:$TAG@$DIGEST"
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282-github-actions[bot]@users.noreply.github.com"
+          git add "deploy/overlays/$ENV_NAME/kustomization.yaml"
+          if git diff --cached --quiet; then
+            echo "Nothing to commit"
+            exit 0
+          fi
+          git commit -m "deploy($ENV_NAME): $TAG [skip ci]"
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep 5
+          done
+          exit 1
+
+
+  promote-stg:
+    name: Promote to stg
+    needs: [build, deploy-dev]
+    runs-on: self-hosted
+
+    permissions:
+      contents: write
+    environment:
+      name: stg
+      url: http://stg.${{ vars.APP_DOMAIN }}
+    env:
+      ENV_NAME: stg
+      TAG: ${{ needs.build.outputs.tag }}
+      DIGEST: ${{ needs.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Update image tag
+        run: |
+          cd "deploy/overlays/$ENV_NAME"
+          kustomize edit set image "$IMAGE=$IMAGE:$TAG@$DIGEST"
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282-github-actions[bot]@users.noreply.github.com"
+          git add "deploy/overlays/$ENV_NAME/kustomization.yaml"
+          if git diff --cached --quiet; then
+            echo "Nothing to commit"
+            exit 0
+          fi
+          git commit -m "deploy($ENV_NAME): $TAG [skip ci]"
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep 5
+          done
+          exit 1
+
+  promote-prd:
+    name: Promote to prd
+    needs: [build, promote-stg]
+    runs-on: self-hosted
+
+    permissions:
+      contents: write
+    environment:
+      name: prd
+      url: http://prd.${{ vars.APP_DOMAIN }}
+    env:
+      ENV_NAME: prd
+      TAG: ${{ needs.build.outputs.tag }}
+      DIGEST: ${{ needs.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Update image tag
+        run: |
+          cd "deploy/overlays/$ENV_NAME"
+          kustomize edit set image "$IMAGE=$IMAGE:$TAG@$DIGEST"
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282-github-actions[bot]@users.noreply.github.com"
+          git add "deploy/overlays/$ENV_NAME/kustomization.yaml"
+          if git diff --cached --quiet; then
+            echo "Nothing to commit"
+            exit 0
+          fi
+          git commit -m "deploy($ENV_NAME): $TAG [skip ci]"
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep 5
+          done
+          exit 1
