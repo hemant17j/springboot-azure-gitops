@@ -4,22 +4,24 @@ kind: Kustomization
 namespace: prd
 
 resources:
-  - ../../base
+- ../../base
 
 configMapGenerator:
-  - name: app-config
-    literals:
-      - APP_ENVIRONMENT=prd
+- literals:
+  - APP_ENVIRONMENT=prd
+  name: app-config
 
 images:
-  - name: acrappdevisc01.azurecr.io/apps/demo-app
-    newTag: "0.1.0"
+- digest: sha256:36a9c44a84b95c6311082150957a145faa2f4847eb05d962e4d12b8e38133702
+  name: acrappdevisc01.azurecr.io/apps/demo-app
+  newName: acrappdevisc01.azurecr.io/apps/demo-app
+  newTag: 0.1.0-a0253c6
 
 patches:
-  - target:
-      kind: HTTPRoute
-      name: app
-    patch: |-
-      - op: replace
-        path: /spec/hostnames/0
-        value: prd.hemantsimran.tech
+- patch: |-
+    - op: replace
+      path: /spec/hostnames/0
+      value: prd.hemantsimran.tech
+  target:
+    kind: HTTPRoute
+    name: app
