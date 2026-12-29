@@ -12,10 +12,10 @@ configMapGenerator:
   name: app-config
 
 images:
-- digest: sha256:55b5f3ae486f470e5a8970c1fa950ec2c3a2e1c7f54ae2ce68dcf20ded30757a
+- digest: sha256:36a9c44a84b95c6311082150957a145faa2f4847eb05d962e4d12b8e38133702
   name: acrappdevisc01.azurecr.io/apps/demo-app
   newName: acrappdevisc01.azurecr.io/apps/demo-app
-  newTag: 0.1.0-c55d3ec
+  newTag: 0.1.0-a0253c6
 
 patches:
 - patch: |-
