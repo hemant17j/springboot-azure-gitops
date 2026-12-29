@@ -1,1 +1,2 @@
-Hello this is the initial test of the application version
+Hello this is the second test.
+We are expecting the version and text to change.

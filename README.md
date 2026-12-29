@@ -53,7 +53,7 @@ pip ─┘
 - **PIP**: static public IP `pip-gateway-dev-isc-01`. It lives outside the cluster, so it survives rebuilds and DNS never changes.
 - **AKS**: cluster, private ACR, private endpoints in the AKS and runner VNets, and AcrPull for the nodes.
  
-### 3. Cluster add-ons (Initiate this after 5 minutes the infra pipeline is complete)
+### 3. Cluster add-ons (Initiate this after 10 minutes the infra pipeline is complete)
 Validate the self hosted runner - It should be online.
  
 Run **argocd-deploy** (push to `argocd/**` or run manually). It runs on the VM using its managed identity:
