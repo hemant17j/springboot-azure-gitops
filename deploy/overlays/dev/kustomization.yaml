@@ -4,22 +4,24 @@ kind: Kustomization
 namespace: dev
 
 resources:
-  - ../../base
+- ../../base
 
 configMapGenerator:
-  - name: app-config
-    literals:
-      - APP_ENVIRONMENT=dev
+- literals:
+  - APP_ENVIRONMENT=dev
+  name: app-config
 
 images:
-  - name: acrappdevisc01.azurecr.io/apps/demo-app
-    newTag: "0.1.0"
+- digest: sha256:60646cbb37dbd3aa56efb5f54fed24f3c7d296d9e8657c4a2e4cd2346d342933
+  name: acrappdevisc01.azurecr.io/apps/demo-app
+  newName: acrappdevisc01.azurecr.io/apps/demo-app
+  newTag: 0.1.0-1b6d21c
 
 patches:
-  - target:
-      kind: HTTPRoute
-      name: app
-    patch: |-
-      - op: replace
-        path: /spec/hostnames/0
-        value: dev.hemantsimran.tech
+- patch: |-
+    - op: replace
+      path: /spec/hostnames/0
+      value: dev.hemantsimran.tech
+  target:
+    kind: HTTPRoute
+    name: app
