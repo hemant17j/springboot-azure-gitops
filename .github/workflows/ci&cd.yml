@@ -9,7 +9,7 @@ on:
       - ".dockerignore"
       - "mvnw"
       - ".mvn/**"
-      - ".github/workflows/ci-cd.yml"
+      - ".github/workflows/ci&cd.yml"
   push:
     branches: [main]
     paths:
@@ -19,7 +19,7 @@ on:
       - ".dockerignore"
       - "mvnw"
       - ".mvn/**"
-      - ".github/workflows/ci-cd.yml"
+      - ".github/workflows/ci&cd.yml"
   workflow_dispatch: 
 
 permissions:
