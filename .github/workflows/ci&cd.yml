@@ -59,7 +59,7 @@ jobs:
           az login --identity --output none
           az acr login --name "$ACR_NAME"
           docker push "$IMAGE:$TAG"
-          "digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$TAG" | cut -d@ -f2)" >> "$GITHUB_OUTPUT"
+          echo "digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$TAG" | cut -d@ -f2)" >> "$GITHUB_OUTPUT"
 
       - name: Clean up
         if: always()
